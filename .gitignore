@@ -1,7 +1,9 @@
 node_modules/
 build/
 dist/
+dist-lib/
 coverage/
+preview/
 .DS_Store
 *.log
 .env*

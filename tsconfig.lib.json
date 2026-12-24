@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "declarationDir": "dist-lib/types",
+    "rootDir": "src/lib",
+    "types": ["vite/client", "google.maps"]
+  },
+  "include": ["src/lib"],
+  "exclude": ["src/lib/**/*.test.ts", "dist", "dist-lib", "node_modules"]
+}

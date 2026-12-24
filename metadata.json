@@ -1,6 +1,5 @@
 {
-  "name": "Al Gawabir Clinic Diorama Map",
-  "description": "Interactive 3D diorama-style real clinic map for Al Gawabir, El Manzala (Dakahlia) with live patient geolocation routing, Street View, aerial imagery, and Google Maps Place photos.",
-  "requestFramePermissions": ["geolocation"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "name": "Clinic 3D Map",
+  "description": "Enterprise diorama clinic map component (React + TypeScript): live Google Maps mode with patient routing, Street View and photos, plus an offline demo fallback. Demo data shows Al Gawabir clinics; the library itself is data-driven and ready to integrate into Ehgezly.",
+  "requestFramePermissions": ["geolocation"]
 }
