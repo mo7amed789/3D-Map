@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import {
   Camera,
@@ -21,20 +21,23 @@ import type {
   MapLayerMode,
   PatientOrigin,
   PlaceVisualTab,
+  QuickStart,
   RailSection,
   RouteSummaryInfo,
   TravelModeKey,
-} from '../types/clinic';
-import type { Dictionary } from '../utils/i18n';
+} from '../types';
+import type { Dictionary } from '../i18n';
+import { placeAddress, placeName } from '../i18n';
 import {
   buildGoogleMapsDirectionsUrl,
   buildStaticSatelliteUrl,
   buildStreetViewStaticUrl,
   formatCoordinates,
   formatDistanceMeters,
+  filterClinics,
   formatDurationMillis,
   isQuotaError,
-} from '../utils/geo';
+} from '../geo';
 import { useAutocompleteSuggestions } from '../hooks/useAutocompleteSuggestions';
 
 interface RouteInspectorPanelProps {
@@ -44,9 +47,11 @@ interface RouteInspectorPanelProps {
   activeSection: RailSection;
   selectedClinic: ClinicPlace | null;
   clinics: ClinicPlace[];
-  nearbyLoading: boolean;
-  nearbyError: string | null;
-  onRetryNearby: () => void;
+  placesLoading: boolean;
+  placesError: string | null;
+  onRetryPlaces?: () => void;
+  liveMode: boolean;
+  quickStarts: QuickStart[];
   onSelectClinic: (clinic: ClinicPlace) => void;
   onOpenVisualModal: (clinic: ClinicPlace, tab?: PlaceVisualTab) => void;
   patientOrigin: PatientOrigin | null;
@@ -72,9 +77,11 @@ export function RouteInspectorPanel({
   activeSection,
   selectedClinic,
   clinics,
-  nearbyLoading,
-  nearbyError,
-  onRetryNearby,
+  placesLoading,
+  placesError,
+  onRetryPlaces,
+  liveMode,
+  quickStarts,
   onSelectClinic,
   onOpenVisualModal,
   patientOrigin,
@@ -94,15 +101,29 @@ export function RouteInspectorPanel({
 }: RouteInspectorPanelProps) {
   const placesLib = useMapsLibrary('places');
   const [searchInput, setSearchInput] = useState('');
+  const [clinicQuery, setClinicQuery] = useState('');
+  const visibleClinics = filterClinics(clinics, clinicQuery);
   const [presetLoading, setPresetLoading] = useState<string | null>(null);
   const [stepsExpanded, setStepsExpanded] = useState(true);
-  const [satThumbError, setSatThumbError] = useState(false);
-  const [svThumbError, setSvThumbError] = useState(false);
-
-  useEffect(() => {
-    setSatThumbError(false);
-    setSvThumbError(false);
-  }, [selectedClinic?.id]);
+  const [thumbErrors, setThumbErrors] = useState<{ clinicId: string; sat: boolean; sv: boolean }>({
+    clinicId: '',
+    sat: false,
+    sv: false,
+  });
+  const satThumbError = thumbErrors.clinicId === selectedClinic?.id && thumbErrors.sat;
+  const svThumbError = thumbErrors.clinicId === selectedClinic?.id && thumbErrors.sv;
+  const setSatThumbError = (value: boolean) =>
+    setThumbErrors((prev) => ({
+      clinicId: selectedClinic?.id ?? '',
+      sat: value,
+      sv: prev.clinicId === selectedClinic?.id ? prev.sv : false,
+    }));
+  const setSvThumbError = (value: boolean) =>
+    setThumbErrors((prev) => ({
+      clinicId: selectedClinic?.id ?? '',
+      sv: value,
+      sat: prev.clinicId === selectedClinic?.id ? prev.sat : false,
+    }));
 
   const {
     suggestions,
@@ -113,6 +134,7 @@ export function RouteInspectorPanel({
   } = useAutocompleteSuggestions(searchInput, {
     language: lang,
     region: 'EG',
+    enabled: liveMode,
   });
 
   const handlePickSuggestion = useCallback(
@@ -149,12 +171,17 @@ export function RouteInspectorPanel({
   );
 
   const handleQuickPreset = useCallback(
-    async (presetKey: 'manzala' | 'mansoura', queryText: string, label: string) => {
-      if (!placesLib) return;
-      setPresetLoading(presetKey);
+    async (preset: QuickStart) => {
+      const label = preset.label[lang] || preset.label.en || preset.label.ar || preset.id;
+      if (preset.location) {
+        onSetPatientOrigin({ location: preset.location, label, source: 'preset' });
+        return;
+      }
+      if (!placesLib || !preset.query) return;
+      setPresetLoading(preset.id);
       try {
         const { places } = await placesLib.Place.searchByText({
-          textQuery: queryText,
+          textQuery: preset.query,
           fields: ['location', 'displayName'],
           language: lang,
           region: 'EG',
@@ -206,19 +233,19 @@ export function RouteInspectorPanel({
 
   return (
     <aside
-      aria-label={t.primaryClinicName}
-      className="flex h-full w-full flex-col bg-[#161412]/96 backdrop-blur-2xl border-s border-white/12 text-[#f4f1ec] overflow-hidden"
+      aria-label={selectedClinic ? placeName(selectedClinic, lang) : t.appName}
+      className="flex h-full w-full flex-col bg-[#f4f2fa]/96 backdrop-blur-2xl border-s border-[#16233a]/12 text-[#16233a] overflow-hidden"
     >
       {/* Panel Header */}
-      <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 border-b border-white/8">
+      <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 border-b border-[#16233a]/8">
         <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2 text-xs text-[#9e978e]">
-            <span>{selectedClinic?.isPrimary ? t.primaryClinicBadge : t.clinicPinLabel}</span>
+          <div className="flex items-center gap-2 text-xs text-[#5b6b82]">
+            <span>{selectedClinic?.isPrimary ? t.featuredClinicBadge : t.clinicPinLabel}</span>
             {typeof selectedClinic?.rating === 'number' && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 text-amber-300 tabular-nums">
-                  <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
+                <span className="inline-flex items-center gap-1 text-[#4c3f7d] tabular-nums">
+                  <Star className="h-3 w-3 fill-[#4c3f7d] text-[#4c3f7d]" />
                   {selectedClinic.rating.toFixed(1)}
                   {selectedClinic.userRatingCount
                     ? ` (${selectedClinic.userRatingCount})`
@@ -227,11 +254,11 @@ export function RouteInspectorPanel({
               </>
             )}
           </div>
-          <h2 className="font-display text-lg font-bold leading-tight text-white tracking-tight">
-            {selectedClinic?.displayName || t.primaryClinicName}
+          <h2 className="font-display text-lg font-bold leading-tight text-[#16233a] tracking-tight">
+            {selectedClinic ? placeName(selectedClinic, lang) : t.featuredClinicName}
           </h2>
-          <p className="text-xs leading-relaxed text-[#a8a096]">
-            {selectedClinic?.formattedAddress || t.primaryTargetAddress}
+          <p className="text-xs leading-relaxed text-[#5b6b82]">
+            {selectedClinic ? placeAddress(selectedClinic, lang) : t.featuredClinicAddress}
           </p>
         </div>
 
@@ -239,8 +266,8 @@ export function RouteInspectorPanel({
           <button
             type="button"
             onClick={onCloseMobile}
-            aria-label={t.close}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/8 text-white hover:bg-white/18 shrink-0 cursor-pointer transition-colors"
+            aria-label={t.closePanel}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-[#16233a]/8 text-[#16233a] hover:bg-[#16233a]/18 shrink-0 cursor-pointer transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -248,14 +275,14 @@ export function RouteInspectorPanel({
       </div>
 
       {/* Scrollable Panel Body */}
-      <div className="flex-1 overflow-y-auto basalt-scroll px-5 py-4 space-y-5">
-        {/* Primary CTA: Locate Me & Draw Route (Basalt iconic crisp white button) */}
+      <div className="flex-1 overflow-y-auto clinic-scroll px-5 py-4 space-y-5">
+        {/* Primary CTA: Locate Me & Draw Route (Ehgezly iconic crisp white button) */}
         <div className="space-y-2.5">
           <button
             type="button"
             onClick={onLocateClick}
             disabled={locating}
-            className="w-full inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white hover:bg-stone-100 disabled:opacity-65 text-[#141210] text-sm font-bold shadow-[0_12px_30px_rgba(0,0,0,0.45)] transition-all active:scale-[0.99] cursor-pointer"
+            className="w-full inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white hover:bg-[#e8e4f2] disabled:opacity-65 text-[#16233a] text-sm font-bold shadow-[0_12px_30px_rgba(0,0,0,0.45)] transition-all active:scale-[0.99] cursor-pointer"
           >
             <Navigation className={`h-4 w-4 ${locating ? 'animate-pulse' : ''}`} />
             <span>
@@ -267,7 +294,7 @@ export function RouteInspectorPanel({
             </span>
           </button>
 
-          <p className="text-[11px] leading-relaxed text-[#8f877e] text-center">
+          <p className="text-[11px] leading-relaxed text-[#5b6b82] text-center">
             {t.locationPermissionNote}
           </p>
         </div>
@@ -276,18 +303,18 @@ export function RouteInspectorPanel({
         {geoError && (
           <div
             role="alert"
-            className="rounded-2xl bg-[#271b19] border border-[#e05246]/35 px-3.5 py-3 text-xs space-y-1"
+            className="rounded-2xl bg-[#f4f2fa] border border-[#4c3f7d]/35 px-3.5 py-3 text-xs space-y-1"
           >
-            <p className="font-semibold text-[#ffaba3]">{t.locationDeniedTitle}</p>
-            <p className="text-[#c9b7b4] leading-relaxed">{t.locationDeniedHint}</p>
+            <p className="font-semibold text-[#b3261e]">{t.locationDeniedTitle}</p>
+            <p className="text-[#5b6b82] leading-relaxed">{t.locationDeniedHint}</p>
           </div>
         )}
 
         {/* Map Layer Switcher (emphasized when Layers rail icon active) */}
         {activeSection === 'layers' && (
-          <section className="space-y-2.5 pb-4 border-b border-white/8">
-            <h2 className="flex items-center gap-2 text-xs font-semibold text-[#e6dfd6]">
-              <Layers className="h-3.5 w-3.5 text-[#e05246]" />
+          <section className="space-y-2.5 pb-4 border-b border-[#16233a]/8">
+            <h2 className="flex items-center gap-2 text-xs font-semibold text-[#33415c]">
+              <Layers className="h-3.5 w-3.5 text-[#4c3f7d]" />
               <span>{t.navLayers}</span>
             </h2>
             <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-black/30 p-1">
@@ -305,8 +332,8 @@ export function RouteInspectorPanel({
                   aria-pressed={mapLayer === option.id}
                   className={`rounded-lg px-2 py-2 text-[11px] font-medium transition-colors cursor-pointer ${
                     mapLayer === option.id
-                      ? 'bg-white text-[#141210]'
-                      : 'text-[#aba399] hover:text-white'
+                      ? 'bg-white text-[#16233a]'
+                      : 'text-[#5b6b82] hover:text-[#16233a]'
                   }`}
                 >
                   {option.label}
@@ -317,9 +344,9 @@ export function RouteInspectorPanel({
         )}
 
         {/* Travel Mode & Manual Starting Point Search */}
-        <section className="space-y-3 pb-4 border-b border-white/8">
+        <section className="space-y-3 pb-4 border-b border-[#16233a]/8">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#e6dfd6]">{t.manualStartLabel}</span>
+            <span className="text-xs font-semibold text-[#33415c]">{t.manualStartLabel}</span>
             <div className="flex items-center gap-1 rounded-lg bg-black/30 p-0.5">
               <button
                 type="button"
@@ -327,8 +354,8 @@ export function RouteInspectorPanel({
                 aria-pressed={travelMode === 'DRIVING'}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                   travelMode === 'DRIVING'
-                    ? 'bg-white text-[#141210]'
-                    : 'text-[#a8a096] hover:text-white'
+                    ? 'bg-white text-[#16233a]'
+                    : 'text-[#5b6b82] hover:text-[#16233a]'
                 }`}
               >
                 {t.driving}
@@ -339,8 +366,8 @@ export function RouteInspectorPanel({
                 aria-pressed={travelMode === 'WALKING'}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                   travelMode === 'WALKING'
-                    ? 'bg-white text-[#141210]'
-                    : 'text-[#a8a096] hover:text-white'
+                    ? 'bg-white text-[#16233a]'
+                    : 'text-[#5b6b82] hover:text-[#16233a]'
                 }`}
               >
                 {t.walking}
@@ -349,28 +376,29 @@ export function RouteInspectorPanel({
           </div>
 
           <div className="relative">
-            <Search className="pointer-events-none h-4 w-4 text-[#8f877e] absolute top-1/2 -translate-y-1/2 start-3" />
+            <Search className="pointer-events-none h-4 w-4 text-[#5b6b82] absolute top-1/2 -translate-y-1/2 start-3" />
             <input
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t.manualStartPlaceholder}
+              placeholder={liveMode ? t.manualStartPlaceholder : t.originSearchNoKeyNote}
               aria-label={t.manualStartLabel}
-              className="w-full h-10 rounded-xl bg-white/6 border border-white/10 ps-9 pe-3 text-xs text-white placeholder:text-[#7f786f] focus:outline-none focus:border-white/35 focus:bg-white/10 transition-colors"
+              disabled={!liveMode}
+              className="w-full h-10 rounded-xl bg-[#16233a]/6 border border-[#16233a]/10 ps-9 pe-3 text-xs text-[#16233a] placeholder:text-[#5b6b82] focus:outline-none focus:border-[#16233a]/35 focus:bg-[#16233a]/10 transition-colors"
             />
           </div>
 
           {acLoading && (
-            <p className="text-[11px] text-[#9e978e]">{t.calculatingRoute}</p>
+            <p className="text-[11px] text-[#5b6b82]">{t.calculatingRoute}</p>
           )}
 
           {acError && (
-            <div className="flex items-center justify-between text-[11px] text-[#ffaba3]">
+            <div className="flex items-center justify-between text-[11px] text-[#b3261e]">
               <span>{t.routeError}</span>
               <button
                 type="button"
                 onClick={retryAc}
-                className="underline hover:text-white cursor-pointer"
+                className="underline hover:text-[#16233a] cursor-pointer"
               >
                 {t.retry}
               </button>
@@ -378,7 +406,7 @@ export function RouteInspectorPanel({
           )}
 
           {suggestions.length > 0 && (
-            <ul className="rounded-xl bg-[#1f1c18] border border-white/12 divide-y divide-white/8 overflow-hidden">
+            <ul className="rounded-xl bg-[#f4f2fa] border border-[#16233a]/12 divide-y divide-white/8 overflow-hidden">
               {suggestions.slice(0, 5).map((suggestion) => {
                 const pred = suggestion.placePrediction;
                 if (!pred) return null;
@@ -387,9 +415,9 @@ export function RouteInspectorPanel({
                     <button
                       type="button"
                       onClick={() => void handlePickSuggestion(suggestion)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-start text-xs text-[#e8e3dc] hover:bg-white/8 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-start text-xs text-[#33415c] hover:bg-[#16233a]/8 transition-colors cursor-pointer"
                     >
-                      <MapPin className="h-3.5 w-3.5 text-[#e05246] shrink-0" />
+                      <MapPin className="h-3.5 w-3.5 text-[#4c3f7d] shrink-0" />
                       <span className="truncate">{pred.text.text}</span>
                     </button>
                   </li>
@@ -398,50 +426,37 @@ export function RouteInspectorPanel({
             </ul>
           )}
 
-          {/* Quick Origin Shortcuts */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] text-[#8f877e]">{t.quickStartsLabel}:</span>
-            <button
-              type="button"
-              disabled={presetLoading !== null}
-              onClick={() =>
-                void handleQuickPreset(
-                  'manzala',
-                  'El Manzala, Dakahlia Governorate, Egypt',
-                  t.quickStartManzala
-                )
-              }
-              className="rounded-lg bg-white/7 hover:bg-white/14 px-2.5 py-1 text-[11px] font-medium text-[#e6dfd6] transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {presetLoading === 'manzala' ? '...' : t.quickStartManzala}
-            </button>
-            <button
-              type="button"
-              disabled={presetLoading !== null}
-              onClick={() =>
-                void handleQuickPreset(
-                  'mansoura',
-                  'Mansoura, Dakahlia Governorate, Egypt',
-                  t.quickStartMansoura
-                )
-              }
-              className="rounded-lg bg-white/7 hover:bg-white/14 px-2.5 py-1 text-[11px] font-medium text-[#e6dfd6] transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {presetLoading === 'mansoura' ? '...' : t.quickStartMansoura}
-            </button>
-          </div>
+          {/* Quick Origin Shortcuts (host-provided) */}
+          {quickStarts.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] text-[#5b6b82]">{t.quickStartsLabel}:</span>
+              {quickStarts.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={presetLoading !== null || (!liveMode && !preset.location)}
+                  onClick={() => void handleQuickPreset(preset)}
+                  className="min-h-9 rounded-lg bg-[#16233a]/7 px-2.5 py-1 text-[11px] font-medium text-[#33415c] transition-colors hover:bg-[#16233a]/14 cursor-pointer disabled:opacity-50"
+                >
+                  {presetLoading === preset.id
+                    ? '...'
+                    : preset.label[lang] || preset.label.en || preset.label.ar || preset.id}
+                </button>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Active Route Summary */}
         {(patientOrigin || routeLoading || routeError) && (
           <section
             aria-live="polite"
-            className="space-y-3 rounded-2xl bg-[#1d1a16] border border-white/10 p-3.5"
+            className="space-y-3 rounded-2xl bg-[#1d1a16] border border-[#16233a]/10 p-3.5"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] text-[#9e978e]">{t.originPrefix}</p>
-                <p className="text-xs font-semibold text-white truncate">
+                <p className="text-[11px] text-[#5b6b82]">{t.originPrefix}</p>
+                <p className="text-xs font-semibold text-[#16233a] truncate">
                   {patientOrigin?.label || t.youAreHere}
                 </p>
               </div>
@@ -451,7 +466,7 @@ export function RouteInspectorPanel({
                   onClick={onClearRoute}
                   title={t.consentRevoke}
                   aria-label={t.clearLocation}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/6 hover:bg-white/14 text-[#b5aea4] hover:text-white transition-colors shrink-0 cursor-pointer"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#16233a]/6 hover:bg-[#16233a]/14 text-[#5b6b82] hover:text-[#16233a] transition-colors shrink-0 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -459,14 +474,14 @@ export function RouteInspectorPanel({
             </div>
 
             {routeLoading && (
-              <div className="flex items-center gap-2 text-xs text-[#c7bfb5] py-1">
-                <div className="h-3.5 w-3.5 rounded-full border-2 border-white/20 border-t-[#e05246] animate-spin" />
+              <div className="flex items-center gap-2 text-xs text-[#5b6b82] py-1">
+                <div className="h-3.5 w-3.5 rounded-full border-2 border-[#16233a]/20 border-t-[#4c3f7d] animate-spin" />
                 <span>{t.calculatingRoute}</span>
               </div>
             )}
 
             {routeError && (
-              <p className="text-xs text-[#ffaba3]">
+              <p className="text-xs text-[#b3261e]">
                 {routeError === 'NO_ROUTE' ? t.noRouteFound : t.routeError}
               </p>
             )}
@@ -475,18 +490,22 @@ export function RouteInspectorPanel({
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-xl bg-black/30 px-3 py-2">
-                    <p className="text-[11px] text-[#9e978e]">{t.distance}</p>
-                    <p className="font-mono text-base font-semibold text-white tabular-nums mt-0.5">
+                    <p className="text-[11px] text-[#5b6b82]">{t.distance}</p>
+                    <p className="font-mono text-base font-semibold text-[#16233a] tabular-nums mt-0.5">
                       {formatDistanceMeters(routeSummary.distanceMeters, lang)}
                     </p>
                   </div>
                   <div className="rounded-xl bg-black/30 px-3 py-2">
-                    <p className="text-[11px] text-[#9e978e]">{t.duration}</p>
-                    <p className="font-mono text-base font-semibold text-[#ff7b70] tabular-nums mt-0.5">
+                    <p className="text-[11px] text-[#5b6b82]">{t.duration}</p>
+                    <p className="font-mono text-base font-semibold text-[#4c3f7d] tabular-nums mt-0.5">
                       {formatDurationMillis(routeSummary.durationMillis, lang)}
                     </p>
                   </div>
                 </div>
+
+                {routeSummary.isEstimate && (
+                  <p className="text-[11px] text-[#4c3f7d]/90">{t.estimatedRoute}</p>
+                )}
 
                 {routeSummary.steps.length > 0 && (
                   <div>
@@ -494,7 +513,7 @@ export function RouteInspectorPanel({
                       type="button"
                       onClick={() => setStepsExpanded((prev) => !prev)}
                       aria-expanded={stepsExpanded}
-                      className="flex w-full items-center justify-between text-xs font-medium text-[#d6cec4] hover:text-white py-1 cursor-pointer"
+                      className="flex w-full items-center justify-between text-xs font-medium text-[#5b6b82] hover:text-[#16233a] py-1 cursor-pointer"
                     >
                       <span>
                         {t.stepsTitle} ({routeSummary.steps.length})
@@ -507,18 +526,18 @@ export function RouteInspectorPanel({
                     </button>
 
                     {stepsExpanded && (
-                      <ol className="mt-2 space-y-2 max-h-44 overflow-y-auto basalt-scroll pe-1">
+                      <ol className="mt-2 space-y-2 max-h-44 overflow-y-auto clinic-scroll pe-1">
                         {routeSummary.steps.map((step, idx) => (
                           <li
                             key={`${idx}-${step.distanceMeters}`}
-                            className="flex items-start gap-2.5 text-[11px] leading-relaxed text-[#beb7ad]"
+                            className="flex items-start gap-2.5 text-[11px] leading-relaxed text-[#5b6b82]"
                           >
-                            <span className="font-mono text-[10px] text-[#e05246] tabular-nums pt-0.5 shrink-0">
+                            <span className="font-mono text-[10px] text-[#4c3f7d] tabular-nums pt-0.5 shrink-0">
                               {idx + 1}.
                             </span>
                             <span className="flex-1">{step.instruction}</span>
                             {step.distanceMeters > 0 && (
-                              <span className="font-mono text-[10px] text-[#8f877e] tabular-nums shrink-0">
+                              <span className="font-mono text-[10px] text-[#5b6b82] tabular-nums shrink-0">
                                 {formatDistanceMeters(step.distanceMeters, lang)}
                               </span>
                             )}
@@ -538,7 +557,7 @@ export function RouteInspectorPanel({
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex w-full h-9 items-center justify-center gap-1.5 rounded-xl bg-white/8 hover:bg-white/14 text-xs font-medium text-white transition-colors"
+                    className="inline-flex w-full h-9 items-center justify-center gap-1.5 rounded-xl bg-[#16233a]/8 hover:bg-[#16233a]/14 text-xs font-medium text-[#16233a] transition-colors"
                   >
                     <span>{t.openGoogleMaps}</span>
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -551,13 +570,13 @@ export function RouteInspectorPanel({
 
         {/* Real Place Visual Preview Strip */}
         {selectedClinic && (
-          <section className="space-y-2.5 pb-4 border-b border-white/8">
+          <section className="space-y-2.5 pb-4 border-b border-[#16233a]/8">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-xs font-semibold text-[#e6dfd6]">
+                <h2 className="text-xs font-semibold text-[#33415c]">
                   {t.visualGalleryTitle}
                 </h2>
-                <p className="text-[11px] text-[#8f877e]">{t.visualGallerySubtitle}</p>
+                <p className="text-[11px] text-[#5b6b82]">{t.visualGallerySubtitle}</p>
               </div>
             </div>
 
@@ -565,26 +584,28 @@ export function RouteInspectorPanel({
               <button
                 type="button"
                 onClick={() => onOpenVisualModal(selectedClinic, 'streetview')}
-                className="group relative h-24 rounded-xl overflow-hidden bg-[#211e1b] border border-white/10 text-start cursor-pointer"
+                className="group relative h-24 rounded-xl overflow-hidden bg-[#eef0f7] border border-[#16233a]/10 text-start cursor-pointer"
               >
                 {streetViewThumbUrl && !svThumbError ? (
                   <img
                     src={streetViewThumbUrl}
-                    alt={selectedClinic.displayName}
+                    alt={placeName(selectedClinic, lang)}
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={() => setSvThumbError(true)}
                     className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#2b2621] to-[#171512]">
-                    <Camera className="h-5 w-5 text-[#e05246]" />
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#e8e4f2] to-[#ffffff]">
+                    <Camera className="h-5 w-5 text-[#4c3f7d]" />
                   </div>
                 )}
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"
                 />
-                <span className="absolute bottom-2 start-2.5 text-[11px] font-semibold text-white">
+                <span className="absolute bottom-2 start-2.5 text-[11px] font-semibold text-[#16233a]">
                   {t.streetViewTab}
                 </span>
               </button>
@@ -592,26 +613,28 @@ export function RouteInspectorPanel({
               <button
                 type="button"
                 onClick={() => onOpenVisualModal(selectedClinic, 'satellite')}
-                className="group relative h-24 rounded-xl overflow-hidden bg-[#211e1b] border border-white/10 text-start cursor-pointer"
+                className="group relative h-24 rounded-xl overflow-hidden bg-[#eef0f7] border border-[#16233a]/10 text-start cursor-pointer"
               >
                 {satellitePreviewUrl && !satThumbError ? (
                   <img
                     src={satellitePreviewUrl}
                     alt={t.satelliteTab}
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={() => setSatThumbError(true)}
                     className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#222826] to-[#141716]">
-                    <MapPin className="h-5 w-5 text-[#e05246]" />
+                    <MapPin className="h-5 w-5 text-[#4c3f7d]" />
                   </div>
                 )}
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"
                 />
-                <span className="absolute bottom-2 start-2.5 text-[11px] font-semibold text-white">
+                <span className="absolute bottom-2 start-2.5 text-[11px] font-semibold text-[#16233a]">
                   {t.satelliteTab}
                 </span>
               </button>
@@ -621,12 +644,12 @@ export function RouteInspectorPanel({
 
         {/* Info Section (phone, coordinates, real Google data disclosure) */}
         {activeSection === 'info' && selectedClinic && (
-          <section className="space-y-3 pb-4 border-b border-white/8 text-xs">
-            <h2 className="font-semibold text-white">{t.infoDisclaimerTitle}</h2>
-            <p className="text-[#a8a096] leading-relaxed">{t.infoDisclaimerBody}</p>
-            <div className="space-y-1.5 text-[11px] text-[#c7bfb5]">
+          <section className="space-y-3 pb-4 border-b border-[#16233a]/8 text-xs">
+            <h2 className="font-semibold text-[#16233a]">{t.infoDisclaimerTitle}</h2>
+            <p className="text-[#5b6b82] leading-relaxed">{liveMode ? t.infoDisclaimerBody : t.noKeyNotice}</p>
+            <div className="space-y-1.5 text-[11px] text-[#5b6b82]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#8f877e]">{t.coordinatesTitle}</span>
+                <span className="text-[#5b6b82]">{t.coordinatesTitle}</span>
                 <span className="font-mono tabular-nums">
                   {formatCoordinates(selectedClinic.location)}
                 </span>
@@ -634,9 +657,9 @@ export function RouteInspectorPanel({
               {selectedClinic.phoneNumber && (
                 <a
                   href={`tel:${selectedClinic.phoneNumber}`}
-                  className="flex items-center justify-between gap-2 text-white hover:text-[#ff7b70] transition-colors"
+                  className="flex items-center justify-between gap-2 text-[#16233a] hover:text-[#4c3f7d] transition-colors"
                 >
-                  <span className="inline-flex items-center gap-1.5 text-[#8f877e]">
+                  <span className="inline-flex items-center gap-1.5 text-[#5b6b82]">
                     <Phone className="h-3.5 w-3.5" />
                     {t.callClinic}
                   </span>
@@ -652,14 +675,14 @@ export function RouteInspectorPanel({
         {/* Nearby Real Clinics List */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold text-[#e6dfd6]">
+            <h2 className="text-xs font-semibold text-[#33415c]">
               {t.nearbyClinicsTitle}
             </h2>
-            {nearbyError && (
+            {placesError && onRetryPlaces && (
               <button
                 type="button"
-                onClick={onRetryNearby}
-                className="inline-flex items-center gap-1 text-[11px] text-[#ffaba3] hover:text-white cursor-pointer"
+                onClick={onRetryPlaces}
+                className="inline-flex items-center gap-1 text-[11px] text-[#b3261e] hover:text-[#16233a] cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>{t.retry}</span>
@@ -667,20 +690,32 @@ export function RouteInspectorPanel({
             )}
           </div>
 
-          {nearbyLoading && clinics.length <= 1 ? (
+          <div className="relative">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5b6b82]" aria-hidden="true" />
+            <input
+              type="search"
+              value={clinicQuery}
+              onChange={(e) => setClinicQuery(e.target.value)}
+              placeholder={t.searchClinicsPlaceholder}
+              aria-label={t.searchClinicsLabel}
+              className="h-11 w-full rounded-xl border border-[#16233a]/10 bg-[#16233a]/6 ps-9 pe-3 text-xs text-[#16233a] placeholder:text-[#5b6b82] focus:border-[#16233a]/35 focus:bg-[#16233a]/10 focus:outline-none"
+            />
+          </div>
+
+          {placesLoading && clinics.length === 0 ? (
             <div className="space-y-2">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className="h-14 rounded-xl bg-white/5 animate-pulse"
+                  className="h-14 rounded-xl bg-[#16233a]/5 animate-pulse"
                 />
               ))}
             </div>
-          ) : clinics.length === 0 ? (
-            <p className="text-xs text-[#9e978e]">{t.nearbyClinicsEmpty}</p>
+          ) : visibleClinics.length === 0 ? (
+            <p className="text-xs text-[#5b6b82]">{clinicQuery ? t.noSearchResults : t.nearbyClinicsEmpty}</p>
           ) : (
             <ul className="space-y-1.5">
-              {clinics.map((clinic) => {
+              {visibleClinics.map((clinic) => {
                 const isSelected = selectedClinic?.id === clinic.id;
                 return (
                   <li key={clinic.id}>
@@ -689,35 +724,35 @@ export function RouteInspectorPanel({
                       onClick={() => onSelectClinic(clinic)}
                       className={`w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-start transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-white/12 text-white ring-1 ring-white/20'
-                          : 'bg-white/4 text-[#dcd5cd] hover:bg-white/8'
+                          ? 'bg-[#16233a]/12 text-[#16233a] ring-1 ring-[#16233a]/20'
+                          : 'bg-[#16233a]/4 text-[#dcd5cd] hover:bg-[#16233a]/8'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold truncate">
-                          {clinic.displayName}
+                          {placeName(clinic, lang)}
                         </p>
-                        <div className="flex items-center gap-1.5 text-[11px] text-[#9e978e] mt-0.5 truncate">
+                        <div className="flex items-center gap-1.5 text-[11px] text-[#5b6b82] mt-0.5 truncate">
                           {clinic.isPrimary ? (
-                            <span className="text-[#ff8f85]">{t.primaryClinicBadge}</span>
+                            <span className="text-[#4c3f7d]">{t.featuredClinicBadge}</span>
                           ) : (
-                            <span className="truncate">{clinic.formattedAddress}</span>
+                            <span className="truncate">{placeAddress(clinic, lang)}</span>
                           )}
                         </div>
                       </div>
 
                       <div className="text-end shrink-0 tabular-nums">
                         {typeof clinic.distanceFromPatientMeters === 'number' ? (
-                          <span className="font-mono text-[11px] font-medium text-white">
+                          <span className="font-mono text-[11px] font-medium text-[#16233a]">
                             {formatDistanceMeters(clinic.distanceFromPatientMeters, lang)}
                           </span>
                         ) : typeof clinic.rating === 'number' ? (
-                          <span className="inline-flex items-center gap-0.5 text-[11px] text-amber-300">
-                            <Star className="h-3 w-3 fill-amber-300" />
+                          <span className="inline-flex items-center gap-0.5 text-[11px] text-[#4c3f7d]">
+                            <Star className="h-3 w-3 fill-[#4c3f7d]" />
                             {clinic.rating.toFixed(1)}
                           </span>
                         ) : (
-                          <MapPin className="h-3.5 w-3.5 text-[#8f877e]" />
+                          <MapPin className="h-3.5 w-3.5 text-[#5b6b82]" />
                         )}
                       </div>
                     </button>

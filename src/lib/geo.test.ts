@@ -11,7 +11,7 @@ import {
   buildGoogleMapsDirectionsUrl,
   serializeEndpointKey,
 } from './geo';
-import type { ClinicPlace } from '../types/clinic';
+import type { ClinicPlace } from './types';
 
 test('formatDistanceMeters formats meters and kilometers in AR and EN', () => {
   assert.equal(formatDistanceMeters(0, 'en'), '0 m');
@@ -67,12 +67,12 @@ test('sortClinicsByDistance puts primary first without origin, and sorts nearest
   ];
 
   const defaultOrder = sortClinicsByDistance(clinics, null);
-  assert.equal(defaultOrder[0].id, 'primary');
+  assert.equal(defaultOrder[0]?.id, 'primary');
 
   const sortedFromNear = sortClinicsByDistance(clinics, { lat: 31.1591, lng: 31.9371 });
-  assert.equal(sortedFromNear[0].id, 'near');
-  assert.equal(sortedFromNear[2].id, 'far');
-  assert.ok((sortedFromNear[0].distanceFromPatientMeters ?? 9999) < 100);
+  assert.equal(sortedFromNear[0]?.id, 'near');
+  assert.equal(sortedFromNear[2]?.id, 'far');
+  assert.ok((sortedFromNear[0]?.distanceFromPatientMeters ?? 9999) < 100);
 });
 
 test('buildStaticSatelliteUrl creates properly encoded Static Maps URL and guards empty key', () => {

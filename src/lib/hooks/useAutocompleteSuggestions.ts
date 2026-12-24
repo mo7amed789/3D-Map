@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
-import { isQuotaError } from '../utils/geo';
+import { isQuotaError } from '../geo';
 
 export interface UseAutocompleteSuggestionsReturn {
   suggestions: google.maps.places.AutocompleteSuggestion[];
@@ -16,7 +16,7 @@ export interface UseAutocompleteSuggestionsReturn {
  */
 export function useAutocompleteSuggestions(
   inputString: string,
-  options: { language?: string; region?: string } = {}
+  options: { language?: string; region?: string; enabled?: boolean } = {}
 ): UseAutocompleteSuggestionsReturn {
   const placesLib = useMapsLibrary('places');
 
@@ -30,15 +30,13 @@ export function useAutocompleteSuggestions(
   const trimmed = inputString.trim();
   const langKey = options.language ?? 'ar';
   const regionKey = options.region ?? 'EG';
+  const enabled = options.enabled ?? true;
 
   useEffect(() => {
-    if (!placesLib) return;
+    if (!enabled || !placesLib) return;
 
     if (trimmed.length < 2) {
       lastFetchedKeyRef.current = null;
-      setSuggestions((prev) => (prev.length > 0 ? [] : prev));
-      setError(null);
-      setIsLoading(false);
       return;
     }
 
@@ -63,7 +61,7 @@ export function useAutocompleteSuggestions(
       AutocompleteSuggestion.fetchAutocompleteSuggestions({
         input: trimmed,
         sessionToken: sessionTokenRef.current,
-        includedRegionCodes: ['eg'],
+        includedRegionCodes: [regionKey.toLowerCase()],
         language: langKey,
         region: regionKey,
       })
@@ -96,7 +94,7 @@ export function useAutocompleteSuggestions(
         setIsLoading(false);
       }
     };
-  }, [placesLib, trimmed, langKey, regionKey, retryCount]);
+  }, [enabled, placesLib, trimmed, langKey, regionKey, retryCount]);
 
   const retry = useCallback(() => {
     lastFetchedKeyRef.current = null;
@@ -112,10 +110,11 @@ export function useAutocompleteSuggestions(
     setIsLoading(false);
   }, []);
 
+  const active = enabled && trimmed.length >= 2;
   return {
-    suggestions,
-    isLoading,
-    error,
+    suggestions: active ? suggestions : [],
+    isLoading: active ? isLoading : false,
+    error: active ? error : null,
     retry,
     resetSession,
   };

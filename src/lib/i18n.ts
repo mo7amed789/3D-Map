@@ -1,10 +1,10 @@
-import type { Lang } from '../types/clinic';
+import type { Lang } from './types';
 
 export interface Dictionary {
   appName: string;
-  primaryClinicName: string;
-  primaryClinicSpecialty: string;
-  primaryClinicBadge: string;
+  featuredClinicName: string;
+  featuredClinicSubtitle: string;
+  featuredClinicBadge: string;
   locationCapsule: string;
   locateMe: string;
   locating: string;
@@ -23,8 +23,8 @@ export interface Dictionary {
   manualStartPlaceholder: string;
   manualStartLabel: string;
   quickStartsLabel: string;
-  quickStartManzala: string;
-  quickStartMansoura: string;
+  quickStartNear: string;
+  quickStartFar: string;
   seeThePlace: string;
   openGoogleMaps: string;
   callClinic: string;
@@ -66,7 +66,7 @@ export interface Dictionary {
   infoDisclaimerTitle: string;
   infoDisclaimerBody: string;
   photoFromMaps: string;
-  primaryTargetAddress: string;
+  featuredClinicAddress: string;
   close: string;
   previousPhoto: string;
   nextPhoto: string;
@@ -78,20 +78,45 @@ export interface Dictionary {
   dragToExploreHint: string;
   satelliteCaption: string;
   consentRevoke: string;
+  noKeyBadge: string;
+  noKeyNotice: string;
+  mapUnavailableTitle: string;
+  mapUnavailableDesc: string;
+  browseClinics: string;
+  showAllPlaces: string;
+  showSelectedOnly: string;
+  estimatedRoute: string;
+  emptyTitle: string;
+  emptyDesc: string;
+  loadingPlaces: string;
+  placesError: string;
+  searchClinicsPlaceholder: string;
+  searchClinicsLabel: string;
+  noSearchResults: string;
+  quotaExceeded: string;
+  mapTools: string;
+  closePanel: string;
+  originSearchNoKeyNote: string;
+  openNow: string;
+  closedNow: string;
+  errorTitle: string;
+  errorDesc: string;
+  reload: string;
+  clinicCount: string;
 }
 
 export const COPY: Record<Lang, Dictionary> = {
   ar: {
-    appName: 'د/ عادل الفار',
-    primaryClinicName: 'مركز طبي د/ عادل الفار للنسا والتوليد',
-    primaryClinicSpecialty: 'النساء والتوليد · الجوابر، ميت سلسيل',
-    primaryClinicBadge: 'العيادة الرئيسية',
-    locationCapsule: 'الجوابر، ميت سلسيل',
+    appName: 'خريطة العيادات',
+    featuredClinicName: 'العيادة المميزة',
+    featuredClinicSubtitle: 'عيادة مميزة',
+    featuredClinicBadge: 'العيادة الرئيسية',
+    locationCapsule: 'كل العيادات',
     locateMe: 'تحديد موقعي ورسم الطريق',
     locating: 'جاري تحديد موقعك...',
     locationPermissionNote: 'نطلب إذن الوصول إلى موقعك فقط عند الضغط لرسم الطريق على الخريطة. يمكنك إلغاؤه في أي وقت.',
     locationDeniedTitle: 'لم يتم السماح بالوصول إلى الموقع',
-    locationDeniedHint: 'اكتب نقطة البداية يدوياً أو اختر منطقة قريبة لرسم الطريق إلى المركز الطبي.',
+    locationDeniedHint: 'اكتب نقطة البداية يدوياً أو اختر نقطة سريعة لرسم الطريق إلى العيادة.',
     clearLocation: 'مسح موقعي',
     drawRoute: 'ارسم الطريق',
     recalculateRoute: 'تحديث المسار',
@@ -101,14 +126,14 @@ export const COPY: Record<Lang, Dictionary> = {
     driving: 'بالسيارة',
     walking: 'مشياً',
     stepsTitle: 'خطوات الوصول',
-    manualStartPlaceholder: 'ابحث عن موقعك (مثال: المنزلة، دكرنس)...',
+    manualStartPlaceholder: 'ابحث عن نقطة البداية...',
     manualStartLabel: 'نقطة بداية يدوية',
     quickStartsLabel: 'نقاط انطلاق سريعة',
-    quickStartManzala: 'وسط المنزلة',
-    quickStartMansoura: 'المنصورة',
+    quickStartNear: 'نقطة قريبة',
+    quickStartFar: 'نقطة بعيدة',
     seeThePlace: 'عرض شكل المكان',
     openGoogleMaps: 'خرائط جوجل',
-    callClinic: 'اتصال بالمركز',
+    callClinic: 'اتصال بالعيادة',
     streetViewTab: 'جولة الشارع',
     photosTab: 'صور المكان',
     satelliteTab: 'قمر صناعي',
@@ -116,7 +141,7 @@ export const COPY: Record<Lang, Dictionary> = {
     streetViewUnavailableDesc: 'يمكنك معاينة شكل المركز الطبي والشوارع المحيطة عبر صورة القمر الصناعي عالية الدقة أو صور المكان المرفقة.',
     streetViewLoading: 'جاري البحث عن أقرب صورة Street View...',
     photosEmptyTitle: 'لا توجد صور إضافية حالياً',
-    photosEmptyDesc: 'شاهد المبنى والشارع المحيط عبر تبويب القمر الصناعي أو افتح الموقع مباشرة في خرائط جوجل.',
+    photosEmptyDesc: 'شاهد المبنى والشارع المحيط عبر تبويب القمر الصناعي أو افتح الموقع في خرائط جوجل.',
     closeView: 'فتح الخريطة المسطحة',
     dioramaView: 'العودة للمجسم',
     flatView: 'خريطة مسطحة',
@@ -124,7 +149,7 @@ export const COPY: Record<Lang, Dictionary> = {
     layerRoadmap: 'خريطة طرق',
     layerTerrain: 'تضاريس',
     nearbyClinicsTitle: 'مراكز طبية قريبة',
-    nearbyClinicsLoading: 'جاري جلب المراكز القريبة من الخريطة...',
+    nearbyClinicsLoading: 'جاري تحميل العيادات...',
     nearbyClinicsEmpty: 'لم يتم العثور على عيادات إضافية في هذا النطاق.',
     nearbyClinicsError: 'تعذّر تحميل العيادات القريبة حالياً.',
     retry: 'إعادة المحاولة',
@@ -141,36 +166,61 @@ export const COPY: Record<Lang, Dictionary> = {
     navClinics: 'عيادات قريبة',
     navVisual: 'شكل المكان',
     navLayers: 'الطبقات',
-    navInfo: 'عن المركز',
+    navInfo: 'عن العيادة',
     switchToEn: 'EN',
     switchToAr: 'ع',
     infoDisclaimerTitle: 'بيانات حقيقية من خرائط جوجل',
-    infoDisclaimerBody: 'يتم جلب موقع مركز د/ عادل الفار للنسا والتوليد، والصور، وتغطية Street View، والمسارات مباشرة عبر Google Maps Platform.',
+    infoDisclaimerBody: 'تأتي بيانات العيادات من التطبيق المضيف، وتُعرض الخريطة والصور وStreet View والمسارات عبر Google Maps Platform عند توفر مفتاح.',
     photoFromMaps: 'صورة من خرائط جوجل',
-    primaryTargetAddress: 'الجوابر، مركز ميت سلسيل، محافظة الدقهلية 7852015',
+    featuredClinicAddress: '',
     close: 'إغلاق',
     previousPhoto: 'السابقة',
     nextPhoto: 'التالية',
     originPrefix: 'الانطلاق من:',
     clinicPinLabel: 'عيادات',
-    favoriteAdd: 'حفظ المركز',
+    favoriteAdd: 'حفظ العيادة',
     favoriteRemove: 'إزالة من المحفوظات',
     tiltAngleLabel: 'زاوية المجسم',
     dragToExploreHint: 'اضغط على «فتح الخريطة المسطحة» للتكبير والسحب بحرية',
-    satelliteCaption: 'لقطة قمر صناعي عالية الدقة لموقع المركز الطبي والشوارع المؤدية إليه',
+    satelliteCaption: 'لقطة قمر صناعي لموقع العيادة والشوارع المؤدية إليها',
     consentRevoke: 'إزالة الموقع ومسح المسار',
+    noKeyBadge: 'بدون مفتاح خرائط',
+    noKeyNotice: 'الخريطة الحية والطريق الحقيقي يحتاجان مفتاح Google Maps. البحث والقائمة والمسافة التقديرية متاحة بدون مفتاح.',
+    mapUnavailableTitle: 'الخريطة تحتاج مفتاح Google Maps',
+    mapUnavailableDesc: 'أضف مفتاح Google Maps لعرض الخريطة الحية والطريق الحقيقي. حتى ذلك الحين يمكنك تصفح العيادات والبحث فيها ورؤية مسافة تقديرية.',
+    browseClinics: 'تصفح العيادات',
+    showAllPlaces: 'إظهار الكل',
+    showSelectedOnly: 'العيادة فقط',
+    estimatedRoute: 'مسافة تقديرية بخط مستقيم',
+    emptyTitle: 'لا توجد عيادات لعرضها',
+    emptyDesc: 'لم يمرّر التطبيق المضيف أي عيادة بعد، أو لا توجد إحداثيات صالحة.',
+    loadingPlaces: 'جاري تحميل العيادات...',
+    placesError: 'تعذّر تحميل العيادات.',
+    searchClinicsPlaceholder: 'ابحث باسم العيادة أو العنوان...',
+    searchClinicsLabel: 'بحث في العيادات',
+    noSearchResults: 'لا توجد عيادة مطابقة لبحثك.',
+    quotaExceeded: 'تم بلوغ حد استخدام Google Maps. تواصل مع مالك التطبيق لتحديث الحساب.',
+    mapTools: 'أدوات الخريطة',
+    closePanel: 'إغلاق اللوحة',
+    originSearchNoKeyNote: 'البحث عن العناوين يحتاج مفتاح Google Maps. استخدم موقعك أو النقاط السريعة.',
+    openNow: 'مفتوح الآن',
+    closedNow: 'مغلق الآن',
+    errorTitle: 'تعذّر عرض الخريطة مؤقتاً',
+    errorDesc: 'حدث خطأ غير متوقع أثناء تحميل الخريطة.',
+    reload: 'إعادة التحميل',
+    clinicCount: 'عيادة',
   },
   en: {
-    appName: 'Dr. Adel El-Far',
-    primaryClinicName: 'Dr. Adel El-Far Medical Center (OB/GYN)',
-    primaryClinicSpecialty: 'Obstetrics & Gynecology · Al Gawabir, Mit Selsil',
-    primaryClinicBadge: 'Primary clinic',
-    locationCapsule: 'Al Gawabir, Mit Selsil',
+    appName: 'Clinic Map',
+    featuredClinicName: 'Featured clinic',
+    featuredClinicSubtitle: 'Featured clinic',
+    featuredClinicBadge: 'Primary clinic',
+    locationCapsule: 'All clinics',
     locateMe: 'Locate me & route',
     locating: 'Locating...',
     locationPermissionNote: 'Location access is only requested when you tap to draw your route. You can clear it anytime.',
     locationDeniedTitle: 'Location access was declined',
-    locationDeniedHint: 'Search for your starting address or pick a nearby city below to draw your route.',
+    locationDeniedHint: 'Search for your starting address or pick a quick start below to draw your route.',
     clearLocation: 'Clear location',
     drawRoute: 'Draw route',
     recalculateRoute: 'Update route',
@@ -180,14 +230,14 @@ export const COPY: Record<Lang, Dictionary> = {
     driving: 'Driving',
     walking: 'Walking',
     stepsTitle: 'Directions',
-    manualStartPlaceholder: 'Search starting point (e.g. El Manzala, Dikirnis)...',
+    manualStartPlaceholder: 'Search for a starting point...',
     manualStartLabel: 'Manual starting point',
     quickStartsLabel: 'Quick starts',
-    quickStartManzala: 'El Manzala center',
-    quickStartMansoura: 'Mansoura',
+    quickStartNear: 'Nearby point',
+    quickStartFar: 'Far point',
     seeThePlace: 'See the place',
     openGoogleMaps: 'Google Maps',
-    callClinic: 'Call center',
+    callClinic: 'Call clinic',
     streetViewTab: 'Street View',
     photosTab: 'Photos',
     satelliteTab: 'Satellite',
@@ -203,7 +253,7 @@ export const COPY: Record<Lang, Dictionary> = {
     layerRoadmap: 'Roadmap',
     layerTerrain: 'Terrain',
     nearbyClinicsTitle: 'Nearby medical centers',
-    nearbyClinicsLoading: 'Loading real medical places nearby...',
+    nearbyClinicsLoading: 'Loading clinics...',
     nearbyClinicsEmpty: 'No additional clinics found in this radius.',
     nearbyClinicsError: 'Unable to load nearby clinics.',
     retry: 'Retry',
@@ -224,9 +274,9 @@ export const COPY: Record<Lang, Dictionary> = {
     switchToEn: 'EN',
     switchToAr: 'ع',
     infoDisclaimerTitle: 'Live Google Maps data',
-    infoDisclaimerBody: 'The exact location of Dr. Adel El-Far Medical Center, place photos, Street View coverage, and directions are loaded directly from Google Maps Platform.',
+    infoDisclaimerBody: 'Clinic data comes from the host application. Maps, photos, Street View, and directions load from Google Maps Platform when a key is provided.',
     photoFromMaps: 'Google Maps photo',
-    primaryTargetAddress: 'Al Gawabir, Mit Selsil, Dakahlia Governorate 7852015',
+    featuredClinicAddress: '',
     close: 'Close',
     previousPhoto: 'Previous',
     nextPhoto: 'Next',
@@ -236,7 +286,73 @@ export const COPY: Record<Lang, Dictionary> = {
     favoriteRemove: 'Remove saved clinic',
     tiltAngleLabel: 'Diorama angle',
     dragToExploreHint: 'Tap “Explore flat map” to pan and zoom freely',
-    satelliteCaption: 'High-resolution satellite view of the medical center and surrounding streets',
+    satelliteCaption: 'Satellite view of the clinic and surrounding streets',
     consentRevoke: 'Remove location and clear route',
+    noKeyBadge: 'No maps key',
+    noKeyNotice: 'The live map and real routing need a Google Maps key. Search, the clinic list, and the distance estimate work without one.',
+    mapUnavailableTitle: 'The map needs a Google Maps key',
+    mapUnavailableDesc: 'Add a Google Maps key to show the live map and real routing. Until then you can browse and search clinics and see an estimated distance.',
+    browseClinics: 'Browse clinics',
+    showAllPlaces: 'Show all',
+    showSelectedOnly: 'Clinic only',
+    estimatedRoute: 'Straight-line estimate',
+    emptyTitle: 'No clinics to show',
+    emptyDesc: 'The host application has not passed any clinic yet, or none has valid coordinates.',
+    loadingPlaces: 'Loading clinics...',
+    placesError: 'Unable to load clinics.',
+    searchClinicsPlaceholder: 'Search by clinic name or address...',
+    searchClinicsLabel: 'Search clinics',
+    noSearchResults: 'No clinic matches your search.',
+    quotaExceeded: 'Google Maps quota reached. Contact the app owner to update the account.',
+    mapTools: 'Map tools',
+    closePanel: 'Close panel',
+    originSearchNoKeyNote: 'Address search needs a Google Maps key. Use your location or a quick start.',
+    openNow: 'Open now',
+    closedNow: 'Closed now',
+    errorTitle: 'The map could not be displayed',
+    errorDesc: 'An unexpected error occurred while loading the map.',
+    reload: 'Reload',
+    clinicCount: 'clinics',
   },
 };
+
+/** Localized display name for a place, with fallback to `displayName`. */
+export function placeName(
+  place: { displayName: string; localizedName?: Partial<Record<Lang, string>> },
+  lang: Lang
+): string {
+  return place.localizedName?.[lang] || place.displayName;
+}
+
+export function placeAddress(
+  place: { formattedAddress: string; localizedAddress?: Partial<Record<Lang, string>> },
+  lang: Lang
+): string {
+  return place.localizedAddress?.[lang] || place.formattedAddress;
+}
+
+export function placeSubtitle(
+  place: { subtitle?: string; localizedSubtitle?: Partial<Record<Lang, string>> },
+  lang: Lang
+): string {
+  return place.localizedSubtitle?.[lang] || place.subtitle || '';
+}
+
+export function placeShortName(
+  place: {
+    displayName: string;
+    localizedName?: Partial<Record<Lang, string>>;
+    shortName?: Partial<Record<Lang, string>>;
+  },
+  lang: Lang
+): string {
+  const short = place.shortName?.[lang];
+  if (short) return short;
+  const name = placeName(place, lang);
+  return name.length > 18 ? `${name.slice(0, 18)}…` : name;
+}
+
+/** Merge host label overrides over the built-in dictionary. */
+export function resolveLabels(lang: Lang, overrides?: Partial<Dictionary>): Dictionary {
+  return overrides ? { ...COPY[lang], ...overrides } : COPY[lang];
+}

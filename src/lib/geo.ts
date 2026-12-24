@@ -1,4 +1,4 @@
-import type { ClinicPlace, Lang, LatLngPoint } from '../types/clinic';
+import type { ClinicPlace, Lang, LatLngPoint, RouteSummaryInfo } from './types';
 
 /**
  * Formats a distance in meters into concise Arabic or English units.
@@ -229,4 +229,121 @@ export function serializeEndpointKey(value: string | LatLngPoint | null | undefi
     return `${value.lat.toFixed(6)},${value.lng.toFixed(6)}`;
   }
   return '';
+}
+
+/** True when a coordinate pair is finite and inside WGS84 bounds. */
+export function isValidLatLng(point: LatLngPoint | null | undefined): point is LatLngPoint {
+  return (
+    !!point &&
+    Number.isFinite(point.lat) &&
+    Number.isFinite(point.lng) &&
+    point.lat >= -90 &&
+    point.lat <= 90 &&
+    point.lng >= -180 &&
+    point.lng <= 180
+  );
+}
+
+/**
+ * Defensive copy of host places: drops entries without a usable id or
+ * coordinates, de-duplicates by id (first wins), and guarantees `photos`.
+ */
+export function normalizePlaces(places: ClinicPlace[] | null | undefined): ClinicPlace[] {
+  if (!places) return [];
+  const seen = new Set<string>();
+  const result: ClinicPlace[] = [];
+  for (const place of places) {
+    if (!place || !place.id || seen.has(place.id) || !isValidLatLng(place.location)) continue;
+    seen.add(place.id);
+    result.push({ ...place, photos: Array.isArray(place.photos) ? place.photos : [] });
+  }
+  return result;
+}
+
+/** Case/diacritic-insensitive clinic search over name, address, and types. */
+export function filterClinics(clinics: ClinicPlace[], query: string): ClinicPlace[] {
+  const needle = normalizeSearchText(query);
+  if (!needle) return clinics;
+  return clinics.filter((clinic) => {
+    const haystack = normalizeSearchText(
+      [
+        clinic.displayName,
+        clinic.localizedName?.ar ?? '',
+        clinic.localizedName?.en ?? '',
+        clinic.formattedAddress,
+        clinic.localizedAddress?.ar ?? '',
+        clinic.localizedAddress?.en ?? '',
+        clinic.subtitle ?? '',
+        ...(clinic.types ?? []),
+      ].join(' ')
+    );
+    return needle.split(' ').every((word) => haystack.includes(word));
+  });
+}
+
+export function normalizeSearchText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[إأآا]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Straight-line route estimate used without a Google Maps key.
+ * Road distance is approximated with a detour factor; duration uses a
+ * conservative average speed per travel mode. Always flagged isEstimate.
+ */
+export function estimateRoute(
+  origin: LatLngPoint,
+  destination: ClinicPlace,
+  travelMode: 'DRIVING' | 'WALKING',
+  originLabel: string,
+  destinationName: string
+): RouteSummaryInfo {
+  const straight = haversineDistanceMeters(origin, destination.location);
+  const detourFactor = travelMode === 'DRIVING' ? 1.32 : 1.18;
+  const distanceMeters = Math.round(straight * detourFactor);
+  const speedMetersPerMinute = travelMode === 'DRIVING' ? 520 : 78;
+  const durationMillis = Math.max(60_000, Math.round((distanceMeters / speedMetersPerMinute) * 60_000));
+  return {
+    distanceMeters,
+    durationMillis,
+    travelMode,
+    steps: [],
+    originLabel,
+    destinationName,
+    isEstimate: true,
+  };
+}
+
+/** Centre of a set of places, or null when empty. */
+export function placesCenter(places: ClinicPlace[]): LatLngPoint | null {
+  const valid = places.filter((p) => isValidLatLng(p.location));
+  if (valid.length === 0) return null;
+  const featured = valid.find((p) => p.isPrimary);
+  if (featured) return featured.location;
+  return {
+    lat: valid.reduce((s, p) => s + p.location.lat, 0) / valid.length,
+    lng: valid.reduce((s, p) => s + p.location.lng, 0) / valid.length,
+  };
+}
+
+/**
+ * Places visible on the map. Default: only the selected (or featured)
+ * clinic — nothing else. `showAll` reveals every place.
+ */
+export function visibleMapPlaces(
+  clinics: ClinicPlace[],
+  selected: ClinicPlace | null,
+  showAll: boolean
+): ClinicPlace[] {
+  if (showAll) return clinics;
+  if (selected) return clinics.filter((c) => c.id === selected.id);
+  const featured = clinics.find((c) => c.isPrimary) ?? clinics[0];
+  return featured ? [featured] : [];
 }
