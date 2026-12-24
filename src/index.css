@@ -1,0 +1,291 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Arabic", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-obsidian: #0f0d0b;
+  --color-basalt: #181512;
+  --color-slate-edge: #2a2622;
+  --color-stone-ink: #f4f1ec;
+  --color-stone-muted: #a39b92;
+  --color-accent-ember: #e05246;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #0e0c0a;
+    color: #f4f1ec;
+    font-family: var(--font-sans);
+    overflow: hidden;
+  }
+
+  button,
+  a,
+  input,
+  select {
+    font-family: inherit;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Basalt 3D Tabletop Diorama Stage */
+.diorama-perspective-root {
+  perspective: 1320px;
+  perspective-origin: 50% 46%;
+}
+
+.diorama-platter {
+  position: relative;
+  transform-style: preserve-3d;
+  transform:
+    rotateX(calc(44deg + var(--tilt-x, 0deg)))
+    rotateZ(calc(-14deg + var(--tilt-y, 0deg)))
+    scale(0.95);
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 650ms cubic-bezier(0.16, 1, 0.3, 1),
+    height 650ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin 650ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-radius 650ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 650ms cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow:
+    0 72px 130px -24px rgba(0, 0, 0, 0.96),
+    0 42px 72px -18px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(255, 238, 214, 0.22);
+}
+
+.diorama-platter-flat {
+  position: relative;
+  transform-style: flat;
+  transform: rotateX(0deg) rotateZ(0deg) scale(1);
+  transition:
+    transform 580ms cubic-bezier(0.16, 1, 0.3, 1),
+    width 580ms cubic-bezier(0.16, 1, 0.3, 1),
+    height 580ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin 580ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-radius 580ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 580ms cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* Outer beveled stone tray collar framing the satellite map surface */
+.diorama-bezel {
+  padding: 6px;
+  background: linear-gradient(
+    145deg,
+    rgba(92, 81, 69, 0.9) 0%,
+    rgba(38, 33, 28, 0.96) 45%,
+    rgba(19, 16, 14, 1) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 224, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.85);
+}
+
+/* Cinematic architectural color-grade on diorama satellite map */
+.diorama-map-grade {
+  filter: saturate(0.76) contrast(1.1) brightness(0.9) sepia(0.12);
+  transition: filter 550ms ease;
+}
+
+.diorama-map-crisp {
+  filter: none;
+  transition: filter 550ms ease;
+}
+
+/* Physical thick carved basalt stone slab walls (museum plinth look!) */
+.diorama-wall-front {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -56px;
+  height: 56px;
+  transform-origin: top center;
+  transform: rotateX(-90deg);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 240, 220, 0.015) 0px,
+      rgba(255, 240, 220, 0.015) 3px,
+      rgba(0, 0, 0, 0.06) 3px,
+      rgba(0, 0, 0, 0.06) 7px
+    ),
+    linear-gradient(
+      180deg,
+      #594f44 0%,
+      #3b342d 18%,
+      #231f1b 56%,
+      #100e0c 100%
+    );
+  border-bottom-left-radius: 22px;
+  border-bottom-right-radius: 22px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 238, 214, 0.36),
+    inset 0 -6px 14px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.diorama-wall-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -56px;
+  width: 56px;
+  transform-origin: left center;
+  transform: rotateY(90deg);
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 240, 220, 0.012) 0px,
+      rgba(255, 240, 220, 0.012) 4px,
+      rgba(0, 0, 0, 0.06) 4px,
+      rgba(0, 0, 0, 0.06) 9px
+    ),
+    linear-gradient(
+      90deg,
+      #4a4137 0%,
+      #2d2722 32%,
+      #13110e 100%
+    );
+  border-top-right-radius: 22px;
+  border-bottom-right-radius: 22px;
+  box-shadow: inset 2px 0 0 rgba(255, 238, 214, 0.25);
+  pointer-events: none;
+}
+
+.diorama-wall-left {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -56px;
+  width: 56px;
+  transform-origin: right center;
+  transform: rotateY(-90deg);
+  background: linear-gradient(
+    270deg,
+    #453c34 0%,
+    #26221e 36%,
+    #110f0d 100%
+  );
+  border-top-left-radius: 22px;
+  border-bottom-left-radius: 22px;
+  box-shadow: inset -2px 0 0 rgba(255, 238, 214, 0.18);
+  pointer-events: none;
+}
+
+/* Soft grounded ambient + directional shadow cast on the lit slate desk */
+.diorama-cast-shadow {
+  position: absolute;
+  inset: -4% -8% -18% -6%;
+  border-radius: 44px;
+  background: radial-gradient(
+    ellipse at 48% 66%,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.72) 44%,
+    rgba(0, 0, 0, 0.25) 66%,
+    rgba(0, 0, 0, 0) 80%
+  );
+  transform: translateZ(-70px) translateX(-18px) translateY(58px);
+  pointer-events: none;
+  filter: blur(26px);
+}
+
+/* Subtle breathing hover motion on floating AR glass card */
+@keyframes ar-card-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.ar-card-float {
+  animation: ar-card-float 6s ease-in-out infinite;
+}
+
+/* Ambient glowing beacon pulse on active clinic marker */
+@keyframes beacon-ring {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.9;
+  }
+  75% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.beacon-ring {
+  animation: beacon-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Drawer subtle entrance */
+@keyframes drawer-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.drawer-backdrop {
+  animation: drawer-fade 220ms ease-out;
+}
+
+/* Subtle custom dark scrollbar */
+.basalt-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.basalt-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.basalt-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+
+.basalt-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diorama-platter,
+  .diorama-platter-flat,
+  .diorama-map-grade,
+  .diorama-map-crisp,
+  .ar-card-float,
+  .beacon-ring,
+  .drawer-backdrop {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.gm-style .gm-style-cc {
+  opacity: 0.65;
+}
